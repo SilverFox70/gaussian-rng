@@ -1,0 +1,40 @@
+
+> gaussian-rng@1.1.0-rc.0 verify
+> npm run test:coverage && npm run test:package && npm run test:liveness
+
+
+> gaussian-rng@1.1.0-rc.0 test:coverage
+> vitest run --coverage
+
+
+ RUN  v4.1.12 /Users/william.brinkert/Desktop/projects/gaussian-rng
+      Coverage enabled with v8
+
+
+ Test Files  5 passed (5)
+      Tests  73 passed (73)
+   Start at  11:56:57
+   Duration  635ms (transform 207ms, setup 0ms, import 351ms, tests 281ms, environment 0ms)
+
+ % Coverage report from v8
+------------------|---------|----------|---------|---------|-------------------
+File              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+------------------|---------|----------|---------|---------|-------------------
+------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 100% ( 70/70 )
+Branches     : 100% ( 76/76 )
+Functions    : 100% ( 14/14 )
+Lines        : 100% ( 58/58 )
+================================================================================
+
+> gaussian-rng@1.1.0-rc.0 test:package
+> node scripts/test-package.mjs
+
+Installed tarball consumers pass on v20.18.2: ESM, CJS, strict NodeNext/Node16/Bundler; sha512-fhQwIwrZfLvprEiFaPcFR/RSFgquBS6F1H0UjYPywtNQ+EpE88uINspnSJdXQe6Ci2LF8NSHVQmemxCsrpwpNQ==
+
+> gaussian-rng@1.1.0-rc.0 test:liveness
+> node scripts/test-liveness.mjs
+
+Remote-tail and repeated-zero subprocesses terminate with exhaustion.

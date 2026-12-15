@@ -4,7 +4,9 @@ export default defineConfig({
   test: {
     coverage: {
       provider: "v8",
-      reporter: ["text", "lcov"],
+      include: ["src/**/*.ts", "html/example-math.js"],
+      reporter: ["text", "lcov", "json-summary"],
+      thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
     },
   },
 });

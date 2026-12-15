@@ -1,0 +1,3 @@
+Baseline clean package fails the current package-content gate: missing ESM output.
+Baseline radial zero leaks Infinity; NaN bounds leak NaN; legitimate four-SD result 90 violates original <=80 assertion.
+Baseline always-rejected bounded stream exceeds subprocess watchdog.

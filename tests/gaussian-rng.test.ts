@@ -1,15 +1,16 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi, afterEach } from "vitest";
 import {
   gaussianRandom,
   boundedGaussianRandom,
   generateGaussianRandom,
 } from "../src/index.js";
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("Gaussian Random Number Generator", () => {
-  test("gaussianRandom generates values around the mean", () => {
-    const result = gaussianRandom({ mean: 50, stdDev: 10 });
-    expect(result).toBeGreaterThanOrEqual(50 - 30);
-    expect(result).toBeLessThanOrEqual(50 + 30);
+  test("gaussianRandom permits a deterministic four-SD tail", () => {
+    vi.spyOn(Math, "random").mockReturnValueOnce(Math.exp(-8)).mockReturnValueOnce(0);
+    expect(gaussianRandom({ mean: 50, stdDev: 10 })).toBeCloseTo(90, 12);
   });
 
   test("gaussianRandom throws an error for non-positive stdDev", () => {
@@ -19,6 +20,7 @@ describe("Gaussian Random Number Generator", () => {
   });
 
   test("boundedGaussianRandom generates values within bounds", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     const result = boundedGaussianRandom({ min: 10, max: 20 });
     expect(result).toBeGreaterThanOrEqual(10);
     expect(result).toBeLessThanOrEqual(20);
@@ -30,13 +32,13 @@ describe("Gaussian Random Number Generator", () => {
     );
   });
 
-  test("generateGaussianRandom generates correct values with mean and stdDev", () => {
-    const result = generateGaussianRandom({ mean: 50, stdDev: 10 });
-    expect(result).toBeGreaterThanOrEqual(50 - 30);
-    expect(result).toBeLessThanOrEqual(50 + 30);
+  test("generateGaussianRandom preserves a deterministic four-SD tail", () => {
+    vi.spyOn(Math, "random").mockReturnValueOnce(Math.exp(-8)).mockReturnValueOnce(0);
+    expect(generateGaussianRandom({ mean: 50, stdDev: 10 })).toBeCloseTo(90, 12);
   });
 
   test("generateGaussianRandom generates values within bounds when min/max provided", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     const result = generateGaussianRandom({ min: 5, max: 15 });
     expect(result).toBeGreaterThanOrEqual(5);
     expect(result).toBeLessThanOrEqual(15);

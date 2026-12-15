@@ -1,20 +1,30 @@
 {
   "name": "gaussian-rng",
   "type": "module",
-  "version": "1.0.6",
+  "version": "1.1.0-rc.0",
   "description": "A Gaussian random number generator with mean, standard deviation, and skew control.",
   "main": "dist/cjs/index.cjs",
   "module": "dist/esm/index.js",
   "exports": {
-    "import": "./dist/esm/index.js",
-    "require": "./dist/cjs/index.cjs"
+    "import": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/esm/index.js"
+    },
+    "require": {
+      "types": "./dist/types/index.d.cts",
+      "default": "./dist/cjs/index.cjs"
+    }
   },
-  "types": "dist/index.d.ts",
+  "types": "dist/types/index.d.ts",
   "scripts": {
-    "build": "tsc --project tsconfig.json && tsc --project tsconfig.cjs.json && mv dist/cjs/index.js dist/cjs/index.cjs",
-    "test": "vitest",
-    "test:coverage": "vitest --coverage",
-    "prepare": "npm run build"
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "prepare": "npm run build",
+    "test:watch": "vitest",
+    "test:package": "node scripts/test-package.mjs",
+    "test:liveness": "node scripts/test-liveness.mjs",
+    "verify": "npm run test:coverage && npm run test:package && npm run test:liveness"
   },
   "repository": {
     "type": "git",
@@ -35,10 +45,13 @@
     "dist"
   ],
   "devDependencies": {
-    "@types/node": "^22.12.0",
-    "@vitest/coverage-v8": "^3.0.5",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.7.3",
-    "vitest": "^3.0.5"
+    "@types/node": "22.20.8",
+    "@vitest/coverage-v8": "4.1.12",
+    "typescript": "5.9.3",
+    "vite": "6.4.6",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
