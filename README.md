@@ -1,173 +1,75 @@
 # Gaussian Random Number Generator
 
-![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![Tests](https://github.com/SilverFox70/gaussian-rng/actions/workflows/test.yml/badge.svg)
-![Coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)
 
-Gaussian-RNG is a lightweight and flexible JavaScript/TypeScript library for generating random numbers that follow a Gaussian (normal) distribution. Unlike standard uniform random number generators, this package ensures that numbers are distributed around a specified mean, with a controlled spread (standard deviation) and an optional skew to shift probability density toward one side.
+Zero-runtime-dependency JavaScript/TypeScript normal sampling using one Box–Muller variate per call. Uses `Math.random`; not for cryptography. No public seed API.
 
-> **Important:** Setting a nonzero skew value intentionally pulls the output away from a perfectly normal (Gaussian) distribution. Instead of simply adjusting the spread, skew will shift a percentage of values across the mean, altering the symmetry of the distribution.
-
-This library can be useful in scientific simulations, statistical modeling, procedural content generation (e.g., gaming, terrain generation), AI randomness tuning, finance, and Monte Carlo simulations, where naturally occurring variations tend to follow a normal distribution rather than uniform randomness.
-
-With support for bounded Gaussian distributions (ensuring values stay within a given range), custom mean and standard deviation settings, and skew adjustments, Gaussian-RNG provides fine-grained control over random number generation in applications requiring realistic randomness.
-
-## **Installation**
-
-Install via npm or yarn:
-
-```bash
+```sh
 npm install gaussian-rng
 ```
 
-or
+The changes in this checkout are a release candidate; see [release notes](CHANGELOG.md) and the [verification handoff](docs/release-handoff.md) for publication status.
 
-```bash
-yarn add gaussian-rng
+```ts
+import { gaussianRandom, boundedGaussianRandom, generateGaussianRandom } from 'gaussian-rng';
+
+const normal = gaussianRandom({ mean: 0, stdDev: 1 });
+const defaults = gaussianRandom({});
+const truncated = boundedGaussianRandom({ min: 3, max: 18, maxAttempts: 1000 });
+// Compatibility: both mean and stdDev select UNBOUNDED sampling, ignoring bounds.
+const unbounded = generateGaussianRandom({ mean: 50, stdDev: 10, min: 0, max: 1 });
 ```
 
-## **Example Usage**
-
-### **Generating a Basic Gaussian Random Number**
-
-```typescript
-import { gaussianRandom } from "gaussian-rng";
-
-// Generate a normally distributed random number with mean 0 and stdDev 1
-const randomValue = gaussianRandom({ mean: 0, stdDev: 1 });
-console.log("Random Value:", randomValue);
+```js
+const { gaussianRandom, boundedGaussianRandom } = require('gaussian-rng');
+const sample = gaussianRandom({ mean: 0, stdDev: 1 });
 ```
 
-### **Generating a Skewed Gaussian Random Number**
+Aliases `gRand`, `bgRand`, `genGRand` are the same function objects as the three long names. Pass an options object; `gaussianRandom({})` uses defaults. The dispatcher needs either both mean/stdDev or both min/max. If only bounds form a complete pair, a supplied mean or stdDev overrides that bounded default.
 
-```typescript
-import { gaussianRandom } from "gaussian-rng";
+## Sampling and errors
 
-// Generate a random number with a positive skew (shifts some below-mean values above the mean)
-const skewedValue = gaussianRandom({ mean: 50, stdDev: 10, skew: 0.5 });
-console.log("Skewed Value:", skewedValue);
-```
+All consumed numeric options must be finite numbers. Wrong runtime types throw `TypeError`. Nonfinite numbers, invalid ranges, underflowed default spread and unrepresentable sample arithmetic throw `RangeError`. Spread must be positive; bounds must satisfy `min < max`. Errors never return NaN/Infinity or fallback samples.
 
-### **Generating a Bounded Gaussian Random Number**
+Unbounded sampling has genuine tails: a sample can exceed three standard deviations. A zero radial RNG draw is mapped to 1 before the logarithm, without retrying; nonzero draws retain their transform. This yields a finite zero-radius draw. The implementation computes one variate per call and does not cache the second Box–Muller variate.
 
-This would mimic rolling three 6-sided dice and summing the values of all three.
+Bounded sampling uses rejection sampling in the inclusive interval. The default center is the midpoint and default spread is span/6, computed with overflow-safe arithmetic. If a tiny interval makes the default spread round to zero, specify a representable positive spread or handle `RangeError`. Floating-point rounding limits resolution, especially for subnormal spans. Truncation changes the resulting mean and spread; bounded continuous output is not equivalent to summing dice.
 
-```typescript
-import { boundedGaussianRandom } from "gaussian-rng";
+`maxAttempts` is a positive integer from 1 to 100000, default 1000. Each complete candidate, including reflection if applicable, counts once. The last allowed candidate can succeed. Exhaustion throws `SamplingExhaustionError`, with `.name === 'SamplingExhaustionError'` and `.attempts` equal to the budget. Numeric/RNG errors throw immediately. Samples are never clamped, bounds never widened and another distribution is never substituted.
 
-// Generate a random number within the range [3, 18] with default centered mean and standard deviation.
-const boundedValue = boundedGaussianRandom({ min: 3, max: 18 });
-console.log("Bounded Value:", boundedValue);
-```
-
-## **Features**
-
-- Customizable Parameters: Specify mean and standard deviation to control the distribution.
-- Optional Skew: Adjust the skew to intentionally pull the distribution away from normal. Positive skew moves up to 25% of below-mean values above the mean; negative skew moves up to 25% of above-mean values below the mean.
-- Bounded Generation: Ensure that generated numbers fall within a specific range.
-- Easy Integration: Designed for use in both JavaScript and TypeScript projects.
-
-## **Understanding Skew in the Gaussian Distribution**
-
-Skewness refers to the asymmetry in the probability distribution of a real-valued random variable. In an ideal **normal (Gaussian) distribution**, the skewness is **zero**, meaning the distribution is perfectly symmetric around the mean.
-
-- **Positive skew (`skew > 0`)**: Moves **up to 25% of below-mean values above the mean**, making the right tail heftier.
-- **Negative skew (`skew < 0`)**: Moves **up to 25% of above-mean values below the mean**, making the left tail heftier.
-
-### **How We Apply Skewness in the Distribution**
-
-Instead of modifying tail steepness, our approach **shifts a percentage of values across the mean** while maintaining a natural-ish Gaussian shape. The function:
-
-```typescript
-function gaussianRandom(mean, stdDev, skew) {
-  let u1 = Math.random();
-  let u2 = Math.random();
-  let z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
-  let value = z0 * stdDev + mean;
-
-  // Apply skew: Move a proportion of values across the mean
-  let flipChance = Math.abs(skew) * 0.25; // Up to 25% shift
-  if (skew > 0 && value < mean && Math.random() < flipChance) {
-    value = mean + (mean - value);
-  } else if (skew < 0 && value > mean && Math.random() < flipChance) {
-    value = mean - (value - mean);
-  }
-  return value;
+```ts
+import { boundedGaussianRandom, SamplingExhaustionError } from 'gaussian-rng';
+try {
+  const value = boundedGaussianRandom({ min: 0, max: 1, mean: 100, stdDev: 1, maxAttempts: 100 });
+} catch (error) {
+  if (error instanceof SamplingExhaustionError) console.log(error.attempts);
+  else throw error;
 }
 ```
 
-This method ensures that **skew values range from `-1` to `+1`**, with proportional movement:
+For batch/UI use, impose a separate overall work budget and yield between chunks or use a worker. Per-sample limits do not guarantee responsive batches.
 
-| Skew Value | Effect                                     |
-| ---------- | ------------------------------------------ |
-| `-1`       | Moves **25% of above-mean values below**   |
-| `-0.5`     | Moves **12.5% of above-mean values below** |
-| `0`        | No change, normal Gaussian                 |
-| `0.5`      | Moves **12.5% of below-mean values above** |
-| `1`        | Moves **25% of below-mean values above**   |
+## Reflection skew
 
-This keeps the Gaussian distribution mostly intact while shifting values appropriately.
+`skew` is in `[-1,1]`, default 0. Positive values reflect below-center samples above the configured center with probability `abs(skew)/4`; negative values reflect above-center samples below it with that probability. This preserves the historical sign-reflection behavior. It is not a conventional skewness parameter or a skew-normal distribution. Nonzero skew changes output mean and spread; configured parameters describe the original normal transform. Use zero for ordinary normal output.
 
-## **Explanation of the Box-Muller Transform**
+## Environments and packaging
 
-The **Box-Muller transform** is a method for generating normally distributed random numbers from **uniformly distributed random numbers** (i.e., `Math.random()`).
+Node 20+ runtime; CI covers 20.18.2, 22, 24 and 26. ESM and CommonJS have conditional exports and separate `.d.ts`/`.d.cts` declarations. Strict TypeScript NodeNext, Node16 and Bundler resolution are exercised with installed-tarball consumers. Development is pinned in `.nvmrc`; run `npm ci --ignore-scripts` followed by `npm run verify`. Browser ESM uses `dist/esm/index.js`; the example is smoke-tested in the available browser. Other browsers/bundlers require application-level verification.
 
-### **How the Box-Muller Transform Works**
+## Development and example
 
-1. Generate **two independent uniform random numbers** `u1` and `u2` in the range `[0,1]`:
-   ```typescript
-   let u1 = Math.random();
-   let u2 = Math.random();
-   ```
-2. Apply the Box-Muller formula:
-
-   ```typescript
-   let z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
-   ```
-
-   - The `Math.log(u1)` term ensures values cluster around zero (Gaussian property).
-   - `Math.cos(2πu2)` provides uniform circular sampling, ensuring randomness.
-
-3. This transformation results in `z0`, which is a normally distributed number with:
-
-   - **Mean (`μ`)** of **0**
-   - **Standard deviation (`σ`)** of **1**
-
-4. Finally, to scale and shift the result to the desired **mean** and **standard deviation**, we use:
-   ```typescript
-   return z0 * stdDev + mean;
-   ```
-   This ensures:
-   - Values are centered at `mean`
-   - The spread is controlled by `stdDev`
-
-### **Why Use the Box-Muller Transform?**
-
-- It's efficient: generates **two** Gaussian numbers per transformation.
-- Uses only basic arithmetic and trigonometry.
-- Works well in applications needing high performance.
-
----
-
-## **Additional Example Use**
-
-Imagine we have a basketball player who is the 90th percentile for the league in shooting free throws, and we know that the league average is 70% for making free throw shots. From this, we can develop parameters and feed them to a Gaussian random number generator to create a realistic set of numbers for this player over multiple games.
-
-```typescript
-const freeThrowPercentage = gaussianRandom({ mean: 88, stdDev: 5, skew: -0.5 });
-console.log(
-  `Simulated Free Throw Percentage: ${freeThrowPercentage.toFixed(2)}%`
-);
+```sh
+npm ci --ignore-scripts
+npm run verify
+# Optional interactive test mode:
+npm run test:watch
+# Serve the repository after building:
+python3 -m http.server 8000
 ```
 
-This ensures a **realistic variation in free throw percentages**, allowing for **occasional high and low performances** while keeping the overall distribution accurate.
+Visit `http://localhost:8000/html/gaussian-vis.html`. The example imports the built library, uses 40 continuous bins without rounding samples, requests at most 10000 accepted samples, and caps the batch at 50000 candidates with a yield every 100 attempts. It reports rejected candidates and explicit errors. No CDN/chart dependencies are required.
 
-## **Visualization**
+Coverage is measured by `npm run test:coverage`; CI enforces source coverage thresholds and uploads the report. The deterministic 200000-sample sanity check uses test-only RNG mocking with mean/SD tolerance 0.015 and central-mass tolerance 0.005. This is regression evidence, not statistical certification. See [the numeric/error contract](docs/sampling-contract.md) and [handoff](docs/release-handoff.md).
 
-If you would like to see what your distribution looks like and you have `open` installed globally for viewing `html`, you can clone the repository and
-
-```bash
-open html/gaussian-vis.html
-```
-
-The shown page will allow you see how values will be distributed based on your settings.
+MIT licensed.

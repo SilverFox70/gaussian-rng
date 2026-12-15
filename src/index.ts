@@ -1,123 +1,105 @@
-/**
- * Generates a random number following a Gaussian (normal) distribution.
- * @param {Object} options - The options object.
- * @param {number} [options.mean=0] - The mean (center) of the distribution.
- * @param {number} [options.stdDev=1] - The standard deviation (spread) of the distribution (must be > 0).
- * @param {number} [options.skew=0] - The skew factor; higher values skew the distribution.
- * @returns {number} A normally distributed random number.
- * @throws {Error} If stdDev is not greater than zero.
- */
-export function gaussianRandom({
-  mean = 0,
-  stdDev = 1,
-  skew = 0,
-}: {
+/** Options for an unbounded normal draw, optionally biased by sign reflection. */
+export interface GaussianOptions {
   mean?: number;
   stdDev?: number;
+  /** Reflection strength in [-1, 1], not conventional statistical skewness. */
   skew?: number;
-}): number {
-  if (stdDev <= 0) {
-    throw new Error("Standard deviation must be greater than zero.");
+}
+
+export interface BoundedGaussianOptions extends GaussianOptions {
+  min: number;
+  max: number;
+  /** Complete candidate budget: integer 1..100000, default 1000. */
+  maxAttempts?: number;
+}
+
+export interface GenerateGaussianOptions extends GaussianOptions {
+  min?: number;
+  max?: number;
+  maxAttempts?: number;
+}
+
+/** All candidates were rejected; no fallback sample was returned. */
+export class SamplingExhaustionError extends Error {
+  readonly attempts: number;
+  constructor(attempts: number) {
+    super(`No sample accepted after ${attempts} attempts.`);
+    this.name = 'SamplingExhaustionError';
+    this.attempts = attempts;
   }
+}
 
-  let u1 = Math.random();
-  let u2 = Math.random();
-  let z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
-  let value = z0 * stdDev + mean;
+function finite(value: number, name: string): void {
+  if (typeof value !== 'number') throw new TypeError(`${name} must be a number.`);
+  if (!Number.isFinite(value)) throw new RangeError(`${name} must be finite.`);
+}
 
-  // Apply skew by shifting a percentage of values across the mean
-  if (skew !== 0) {
-    let flipChance = Math.abs(skew) * 0.25; // Up to 25% shift
+function validateNormal(mean: number, stdDev: number, skew: number): void {
+  finite(mean, 'Mean');
+  finite(stdDev, 'Standard deviation');
+  finite(skew, 'Skew');
+  if (stdDev <= 0) throw new RangeError('Standard deviation must be greater than zero.');
+  if (skew < -1 || skew > 1) throw new RangeError('Skew must be between -1 and 1.');
+}
 
-    if (skew > 0 && value < mean && Math.random() < flipChance) {
-      // Move some lower values above the mean
-      value = mean + (mean - value);
-    } else if (skew < 0 && value > mean && Math.random() < flipChance) {
-      // Move some higher values below the mean
-      value = mean - (value - mean);
+function uniform(): number {
+  const value = Math.random();
+  if (!Number.isFinite(value) || value < 0 || value >= 1) {
+    throw new RangeError('Math.random() must return a finite number in [0, 1).');
+  }
+  return value;
+}
+
+function sample(mean: number, stdDev: number, skew: number): number {
+  const radial = uniform();
+  // Exchange the zero endpoint for 1 without retrying or changing nonzero draws.
+  const u1 = radial === 0 ? 1 : radial;
+  const u2 = uniform();
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  let value = z * stdDev + mean;
+  finite(value, 'Sample');
+  if ((skew > 0 && value < mean) || (skew < 0 && value > mean)) {
+    if (uniform() < Math.abs(skew) * 0.25) {
+      value = skew > 0 ? mean + (mean - value) : mean - (value - mean);
+      finite(value, 'Reflected sample');
     }
   }
   return value;
 }
 
-/**
- * Generates a bounded random number following a Gaussian (normal) distribution.
- * Ensures the generated number falls within the specified range.
- * @param {Object} options - The options object.
- * @param {number} options.min - The minimum bound.
- * @param {number} options.max - The maximum bound (must be greater than min).
- * @param {number} [options.mean] - The mean (center) of the distribution. Defaults to (min + max) / 2.
- * @param {number} [options.stdDev] - The standard deviation (spread). Defaults to (max - min) / 6 and must be > 0.
- * @param {number} [options.skew=0] - The skew factor; higher values skew the distribution.
- * @returns {number} A normally distributed random number within the specified range.
- * @throws {Error} If min >= max or stdDev is not greater than zero.
- */
-export function boundedGaussianRandom({
-  min,
-  max,
-  mean,
-  stdDev,
-  skew = 0,
-}: {
-  min: number;
-  max: number;
-  mean?: number;
-  stdDev?: number;
-  skew?: number;
-}): number {
-  if (min >= max) {
-    throw new Error("Minimum bound must be less than maximum bound.");
-  }
-  mean = mean !== undefined ? mean : (min + max) / 2;
-  stdDev = stdDev !== undefined ? stdDev : (max - min) / 6;
-  if (stdDev <= 0) {
-    throw new Error("Standard deviation must be greater than zero.");
-  }
-
-  let num;
-  do {
-    num = gaussianRandom({ mean, stdDev, skew });
-  } while (num < min || num > max);
-  return num;
+/** One Box–Muller variate. Throws TypeError/RangeError for invalid or unrepresentable values. */
+export function gaussianRandom({ mean = 0, stdDev = 1, skew = 0 }: GaussianOptions): number {
+  validateNormal(mean, stdDev, skew);
+  return sample(mean, stdDev, skew);
 }
 
-/**
- * Generates a Gaussian-distributed random number, either within a range or with a given mean and standard deviation.
- * @param {Object} options - The options object.
- * @param {number} [options.min] - The minimum bound (used only if max is also provided).
- * @param {number} [options.max] - The maximum bound (used only if min is also provided).
- * @param {number} [options.mean] - The mean of the distribution (if provided, min/max are ignored).
- * @param {number} [options.stdDev] - The standard deviation (if provided, min/max are ignored and must be > 0).
- * @param {number} [options.skew=0] - The skew factor; higher values skew the distribution.
- * @returns {number} A Gaussian-distributed random number based on provided parameters.
- * @throws {Error} If neither min/max nor mean/stdDev are provided, or if constraints are violated.
- */
-export function generateGaussianRandom({
-  min,
-  max,
-  mean,
-  stdDev,
-  skew = 0,
-}: {
-  min?: number;
-  max?: number;
-  mean?: number;
-  stdDev?: number;
-  skew?: number;
-}): number {
-  if (mean !== undefined && stdDev !== undefined) {
-    if (stdDev <= 0) {
-      throw new Error("Standard deviation must be greater than zero.");
-    }
-    return gaussianRandom({ mean, stdDev, skew });
+/** Rejection-sampled normal on inclusive finite bounds. */
+export function boundedGaussianRandom({ min, max, mean, stdDev, skew = 0, maxAttempts = 1000 }: BoundedGaussianOptions): number {
+  finite(min, 'Minimum bound');
+  finite(max, 'Maximum bound');
+  if (min >= max) throw new RangeError('Minimum bound must be less than maximum bound.');
+  const span = max - min;
+  mean = mean !== undefined ? mean : Number.isFinite(span) ? min + span / 2 : min / 2 + max / 2;
+  stdDev = stdDev !== undefined ? stdDev : Number.isFinite(span) ? span / 6 : max / 6 - min / 6;
+  validateNormal(mean, stdDev, skew);
+  finite(maxAttempts, 'maxAttempts');
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100000) {
+    throw new RangeError('maxAttempts must be an integer between 1 and 100000.');
   }
-  if (min !== undefined && max !== undefined) {
-    return boundedGaussianRandom({ min, max, mean, stdDev, skew });
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const value = sample(mean, stdDev, skew);
+    if (value >= min && value <= max) return value;
   }
-  throw new Error("Either min/max or mean/stdDev must be provided");
+  throw new SamplingExhaustionError(maxAttempts);
 }
 
-// Export aliases for shorter function names
+/** Both mean and stdDev select unbounded sampling, even when bounds are supplied. */
+export function generateGaussianRandom({ min, max, mean, stdDev, skew = 0, maxAttempts }: GenerateGaussianOptions): number {
+  if (mean !== undefined && stdDev !== undefined) return gaussianRandom({ mean, stdDev, skew });
+  if (min !== undefined && max !== undefined) return boundedGaussianRandom({ min, max, mean, stdDev, skew, maxAttempts });
+  throw new Error('Either min/max or mean/stdDev must be provided');
+}
+
 export const gRand = gaussianRandom;
 export const bgRand = boundedGaussianRandom;
 export const genGRand = generateGaussianRandom;
