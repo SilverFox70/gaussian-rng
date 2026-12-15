@@ -68,7 +68,7 @@ npm run test:watch
 python3 -m http.server 8000
 ```
 
-Visit `http://localhost:8000/html/gaussian-vis.html`. The example imports the built library, uses 40 continuous bins without rounding samples, requests at most 10000 accepted samples, and caps the batch at 50000 candidates with a yield every 100 attempts. It reports rejected candidates and explicit errors. No CDN/chart dependencies are required.
+Visit `http://localhost:8000/html/gaussian-vis.html`. The example imports the built library, uses 40 continuous bins without rounding samples, requests at most 10000 accepted samples, and caps the batch at 50000 candidates with a yield every 100 attempts. It reports rejected candidates and explicit errors. Its online sample mean avoids overflow for finite extreme samples; bin labels show the exact floating-point boundaries used for counting. The example rejects intervals that cannot represent 40 distinct bins. No CDN/chart dependencies are required.
 
 Coverage is measured by `npm run test:coverage`; CI enforces source coverage thresholds and uploads the report. The deterministic 200000-sample sanity check uses test-only RNG mocking with mean/SD tolerance 0.015 and central-mass tolerance 0.005. This is regression evidence, not statistical certification. See [the numeric/error contract](docs/sampling-contract.md) and [handoff](docs/release-handoff.md).
 

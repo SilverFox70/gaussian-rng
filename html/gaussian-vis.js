@@ -1,4 +1,5 @@
 import { boundedGaussianRandom, SamplingExhaustionError } from '../dist/esm/index.js';
+import { updateMean, histogramEdges, histogramIndex } from './example-math.js';
 
 const element = id => document.getElementById(id);
 const optionalNumber = id => element(id).value === '' ? undefined : Number(element(id).value);
@@ -8,12 +9,12 @@ element('parameters').addEventListener('submit', async event => {
   button.disabled = true;
   element('histogram').replaceChildren();
   element('bins').replaceChildren();
-  let attempts = 0, accepted = 0, sum = 0;
+  let attempts = 0, accepted = 0, sampleMean = 0;
   try {
     const min = Number(element('min').value), max = Number(element('max').value);
-    const count = Number(element('count').value), span = max - min;
+    const count = Number(element('count').value);
     if (!Number.isInteger(count) || count < 1 || count > 10000) throw new RangeError('Request 1 to 10000 samples.');
-    if (!Number.isFinite(span) || span <= 0) throw new RangeError('Histogram requires a positive finite span.');
+    const edges = histogramEdges(min, max);
     const options = { min, max, mean: optionalNumber('mean'), stdDev: optionalNumber('stdDev'), skew: Number(element('skew').value), maxAttempts: 1 };
     const bins = Array(40).fill(0);
     // A single-candidate library call lets the example count attempts exactly.
@@ -23,8 +24,8 @@ element('parameters').addEventListener('submit', async event => {
       try {
         const value = boundedGaussianRandom(options);
         accepted++;
-        sum += value / count;
-        bins[Math.min(39, Math.floor(((value - min) / span) * 40))]++;
+        sampleMean = updateMean(sampleMean, value, accepted);
+        bins[histogramIndex(value, edges)]++;
       } catch (error) {
         if (!(error instanceof SamplingExhaustionError)) throw error;
       }
@@ -41,12 +42,12 @@ element('parameters').addEventListener('submit', async event => {
       element('histogram').append(rect);
       const row = document.createElement('tr');
       const interval = document.createElement('td'), frequency = document.createElement('td');
-      interval.textContent = `[${(min + span * (i / 40)).toPrecision(5)}, ${(min + span * ((i + 1) / 40)).toPrecision(5)}${i === 39 ? ']' : ')'}`;
+      interval.textContent = `[${edges[i]}, ${edges[i + 1]}${i === 39 ? ']' : ')'}`;
       frequency.textContent = String(bins[i]);
       row.append(interval, frequency);
       element('bins').append(row);
     }
-    element('status').textContent = `${accepted === count ? 'Complete' : 'Batch budget exhausted'}: requested ${count}; attempted ${attempts}; accepted/displayed ${accepted}; rejected ${attempts - accepted}. No out-of-range values displayed. ${accepted ? `Sample mean: ${(sum * (count / accepted)).toPrecision(6)}.` : ''}`;
+    element('status').textContent = `${accepted === count ? 'Complete' : 'Batch budget exhausted'}: requested ${count}; attempted ${attempts}; accepted/displayed ${accepted}; rejected ${attempts - accepted}. No out-of-range values displayed. ${accepted ? `Sample mean: ${sampleMean.toPrecision(6)}.` : ''}`;
   } catch (error) {
     element('status').textContent = `${error.name}: ${error.message} (${attempts} candidate calls started; ${accepted} accepted.)`;
   } finally {

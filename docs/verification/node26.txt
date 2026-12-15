@@ -11,28 +11,28 @@
       Coverage enabled with v8
 
 
- Test Files  4 passed (4)
-      Tests  55 passed (55)
-   Start at  10:38:48
-   Duration  582ms (transform 157ms, setup 0ms, import 323ms, tests 254ms, environment 0ms)
+ Test Files  5 passed (5)
+      Tests  73 passed (73)
+   Start at  11:57:29
+   Duration  707ms (transform 179ms, setup 0ms, import 302ms, tests 389ms, environment 0ms)
 
  % Coverage report from v8
-----------|---------|----------|---------|---------|-------------------
-File      | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
-----------|---------|----------|---------|---------|-------------------
-----------|---------|----------|---------|---------|-------------------
+------------------|---------|----------|---------|---------|-------------------
+File              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+------------------|---------|----------|---------|---------|-------------------
+------------------|---------|----------|---------|---------|-------------------
 
 =============================== Coverage summary ===============================
-Statements   : 100% ( 56/56 )
-Branches     : 100% ( 60/60 )
-Functions    : 100% ( 8/8 )
-Lines        : 100% ( 47/47 )
+Statements   : 100% ( 70/70 )
+Branches     : 100% ( 76/76 )
+Functions    : 100% ( 14/14 )
+Lines        : 100% ( 58/58 )
 ================================================================================
 
 > gaussian-rng@1.1.0-rc.0 test:package
 > node scripts/test-package.mjs
 
-Installed tarball consumers pass on v26.13.0: ESM, CJS, strict NodeNext/Node16/Bundler; sha512-zvuvnro5Yup1B1UTlHKuS/OTmv0ysAa2jSOI0QNP3Z6UWZ9PVhbu7rz5VGiabdFmlMC+vQaL48hYcleg78dRtw==
+Installed tarball consumers pass on v26.13.0: ESM, CJS, strict NodeNext/Node16/Bundler; sha512-fhQwIwrZfLvprEiFaPcFR/RSFgquBS6F1H0UjYPywtNQ+EpE88uINspnSJdXQe6Ci2LF8NSHVQmemxCsrpwpNQ==
 
 > gaussian-rng@1.1.0-rc.0 test:liveness
 > node scripts/test-liveness.mjs

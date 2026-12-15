@@ -8,6 +8,7 @@
 - Preserve aliases, unbounded tails, valid reflection semantics and dispatcher priority when both mean/stdDev are supplied.
 - Replace flaky single-draw tests, add deterministic numeric/termination/statistical regressions and CI coverage/package gates.
 - Refresh development dependencies, remove unused ts-node and correct documentation/example behavior.
+- Correct the example’s finite-sample mean overflow/underflow and ambiguous histogram labels; use the displayed boundaries for membership and reject unrepresentable 40-bin intervals explicitly.
 
 Compatibility: invalid numeric/runtime values now throw TypeError/RangeError; out-of-range skew is rejected. Difficult bounded requests now exhaust instead of looping indefinitely. Unrepresentable sample arithmetic fails immediately. Existing valid API signatures remain; no public seed API is added.
 
